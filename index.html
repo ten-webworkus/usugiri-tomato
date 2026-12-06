@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>うすぎりトマト</title>
+<meta name="description" content="包丁を1回だけ上から下へ。トマトの切り口ギリギリを切って、どこまで薄く切れるかを0.01mm単位で競うブラウザゲーム。">
+<meta property="og:title" content="うすぎりトマト">
+<meta property="og:description" content="スワイプ1回でトマトを薄切り。0.01mmを目指せ！">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ten-webworkus.github.io/usugiri-tomato/">
+<meta property="og:image" content="https://ten-webworkus.github.io/usugiri-tomato/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="うすぎりトマト">
+<meta name="twitter:description" content="スワイプ1回でトマトを薄切り。0.01mmを目指せ！">
+<meta name="twitter:image" content="https://ten-webworkus.github.io/usugiri-tomato/og.jpg">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#F6EBD9;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;left:0;top:0;display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+"use strict";
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(r,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();return this}}
+const FF='"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif';
+const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const MM=40; // tomato radius in mm (8cm tomato)
+const S={W:390,H:844,OX:0,dpr:2,scr:'title',t:0,btns:[],trail:[],cut:null,best:0,anim:0};
+const T={x:195,y:470,r:112};
+let SHARE_URL="https://ten-webworkus.github.io/usugiri-tomato/";
+try{S.best=+localStorage.getItem('usugiri-tomato')||0}catch(e){}
+function resize(){const w=innerWidth,h=innerHeight,d=clamp(devicePixelRatio||1,2,3);
+ if(w!==S.vw||h!==S.vh||d!==S.dpr){S.vw=w;S.vh=h;S.dpr=d;cv.width=w*d;cv.height=h*d;cv.style.width=w+'px';cv.style.height=h+'px';
+  S.H=h;S.W=w;S.OX=Math.max(0,(w-390)/2);S.k=1;const k=clamp((h-300)/544,.7,1);T.k=k;T.x=S.OX+205;T.rx=118*k;T.ry=108*k;T.r=T.ry;T.y=272+170*k;}}
+function txt(s,x,y,px,col,w,al,stroke,sw){cx.font=(w||800)+' '+px+'px '+FF;cx.textAlign=al||'center';cx.textBaseline='middle';if(stroke){cx.lineJoin='round';cx.lineWidth=sw||px*.2;cx.strokeStyle=stroke;cx.strokeText(s,x,y)}cx.fillStyle=col||'#3A2418';cx.fillText(s,x,y)}
+function rr(x,y,w,h,r,f,s,lw){cx.beginPath();cx.roundRect(x,y,w,h,r);if(f){cx.fillStyle=f;cx.fill()}if(s){cx.lineWidth=lw||3;cx.strokeStyle=s;cx.stroke()}}
+function btn(id,label,x,y,w,h,bg,fg,fn){const p=S.down===id;rr(x,y+5,w,h,h/2,'#3A2418');rr(x,y+(p?4:0),w,h,h/2,bg,'#3A2418',3);txt(label,x+w/2,y+h/2+(p?4:0)+1,h*.38,fg||'#3A2418',900);S.btns.push({id,x,y,w,h,fn})}
+
+// ---------- drawing ----------
+function board(){const k=T.k,c=S.OX+195,t=T.y-170*k,bt=T.y+150*k,tw=143*k,bw=177*k;
+ cx.save();cx.shadowColor='rgba(58,36,24,.25)';cx.shadowOffsetY=10;cx.beginPath();cx.moveTo(c-tw,t);cx.lineTo(c+tw,t);cx.lineTo(c+bw,bt);cx.lineTo(c-bw,bt);cx.closePath();cx.fillStyle='#D9A86C';cx.fill();cx.restore();
+ cx.lineWidth=3;cx.strokeStyle='#8A5A33';cx.beginPath();cx.moveTo(c-tw,t);cx.lineTo(c+tw,t);cx.lineTo(c+bw,bt);cx.lineTo(c-bw,bt);cx.closePath();cx.stroke();
+ cx.beginPath();cx.moveTo(c-bw,bt);cx.lineTo(c+bw,bt);cx.lineTo(c+bw,bt+14*k);cx.lineTo(c-bw,bt+14*k);cx.closePath();cx.fillStyle='#B98650';cx.fill();cx.stroke();
+ cx.strokeStyle='rgba(138,90,51,.3)';cx.lineWidth=2;for(let i=1;i<6;i++){const u=i/6;const x0=c-tw+2*tw*u,x1=c-bw+2*bw*u;cx.beginPath();cx.moveTo(x0,t+10);cx.bezierCurveTo(x0+8,t+(bt-t)*.35,x1-10,t+(bt-t)*.7,x1,bt-8);cx.stroke()}}
+function tomatoBody(){const{x,y,rx,ry,k}=T;
+ const g=cx.createRadialGradient(x-30*k,y-50*k,10*k,x,y,rx*1.1);g.addColorStop(0,'#FF8466');g.addColorStop(.55,'#E8321E');g.addColorStop(1,'#A8170D');
+ cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,TAU);cx.fillStyle=g;cx.fill();
+ cx.beginPath();cx.ellipse(x-40*k,y-55*k,26*k,12*k,-.5,0,TAU);cx.fillStyle='rgba(255,255,255,.5)';cx.fill();
+ cx.save();cx.translate(x+4*k,y-28*k);cx.fillStyle='#3E8E2E';for(let i=0;i<6;i++){cx.save();cx.rotate(i*TAU/6);cx.beginPath();cx.ellipse(0,-16*k,7*k,18*k,0,0,TAU);cx.fill();cx.restore()}
+ cx.fillStyle='#2F6E22';cx.beginPath();cx.arc(0,0,7*k,0,TAU);cx.fill();cx.restore()}
+function tomatoShadow(){cx.beginPath();cx.ellipse(T.x+6*T.k,T.y+T.ry*.82,T.rx*.95,24*T.k,0,0,TAU);cx.fillStyle='rgba(58,36,24,.22)';cx.fill()}
+function faceX(){return T.x-T.rx*.55}            // the existing cut face (left side already cut)
+function chordAt(xx){const d=(xx-T.x)/T.rx;return d*d>=1?0:Math.sqrt(1-d*d)*T.ry}
+function faceHalf(){return chordAt(faceX())}
+function halfPlane(x1,y1,x2,y2,side){const ll=Math.hypot(x2-x1,y2-y1)||1,ex=(x2-x1)/ll*3000,ey=(y2-y1)/ll*3000;cx.beginPath();cx.moveTo(x1-ex,y1-ey);cx.lineTo(x2+ex,y2+ey);cx.lineTo(x2+ex+side*3000,y2+ey);cx.lineTo(x1-ex+side*3000,y1-ey);cx.closePath();cx.clip()}
+function faceOval(cxp,cyp,half,ang,w,alpha){ // a cut face seen at a slant: flesh with seeds
+ if(half<2)return;cx.save();cx.globalAlpha=alpha==null?1:alpha;cx.translate(cxp,cyp);cx.rotate(ang);
+ cx.beginPath();cx.ellipse(0,0,w,half,0,0,TAU);cx.fillStyle='#F06A4C';cx.fill();
+ if(w>4){cx.beginPath();cx.ellipse(0,0,w*.62,half*.8,0,0,TAU);cx.fillStyle='#F7A07F';cx.fill();
+  cx.fillStyle='#F7D46A';const n=Math.max(2,Math.round(half/14));for(let i=-n;i<=n;i++){cx.beginPath();cx.ellipse(0,i*half*.7/n,Math.min(3*T.k,w*.25),4*T.k,0,0,TAU);cx.fill()}}
+ cx.lineWidth=2;cx.strokeStyle='#B52A18';cx.beginPath();cx.ellipse(0,0,w,half,0,0,TAU);cx.stroke();cx.restore()}
+function lineChord(c){ // where the new cut line runs inside the tomato
+ let a=null,b=null;for(let i=0;i<=120;i++){const yy=T.y-T.ry+2*T.ry*i/120;const xx=c.x1+(c.x2-c.x1)*(yy-c.y1)/(c.y2-c.y1);const dx=(xx-T.x)/T.rx,dy=(yy-T.y)/T.ry;if(dx*dx+dy*dy<=1){if(!a)a=[xx,yy];b=[xx,yy]}}return a&&b?[a,b]:null}
+function drawTomato(){
+ const c=S.cut,fx=faceX(),k=T.k;
+ tomatoShadow();
+ if(!c||!c.hit){cx.save();halfPlane(fx,0,fx,1,1);tomatoBody();cx.restore();faceOval(fx,T.y,faceHalf(),0,16*k);return}
+ const ch=lineChord(c);const ang=Math.atan2(-(c.x2-c.x1),c.y2-c.y1);
+ // main part: right of the new cut, with the new cut face
+ cx.save();halfPlane(c.x1,c.y1,c.x2,c.y2,1);tomatoBody();cx.restore();
+ if(ch)faceOval((ch[0][0]+ch[1][0])/2,(ch[0][1]+ch[1][1])/2,Math.hypot(ch[1][0]-ch[0][0],ch[1][1]-ch[0][1])/2,ang,16*k);
+ // the slice: lifts off and falls flat to the left, showing its round face
+ const e=1-(1-clamp(S.anim/0.7,0,1))**3;const half=faceHalf();const thin=clamp(c.mm/6,0,1);
+ if(e<.05){cx.save();halfPlane(fx,0,fx,1,1);halfPlane(c.x1,c.y1,c.x2,c.y2,-1);tomatoBody();cx.restore();faceOval(fx,T.y,half,0,16*k);return}
+ const w=16*k+e*half*.35,sx=Math.max(S.OX+w+10,fx-e*(w+34*k)),sy=T.y+e*8*k;S.sliceFrom=[sx,sy,half];
+ if(S.anim>.7)return; // it has been lifted to the middle of the screen
+ cx.save();cx.beginPath();cx.ellipse(sx+4*k,sy+6*k,w+3,half+3,0,0,TAU);cx.fillStyle='rgba(58,36,24,.2)';cx.fill();cx.restore();
+ cx.save();cx.beginPath();cx.ellipse(sx,sy,w+Math.max(1.5,3*thin*k+1),half+2,0,0,TAU);cx.fillStyle='#C9301C';cx.fill();cx.restore(); // skin rim
+ faceOval(sx,sy,half,0,w,.55+.45*thin); // thin slice = see-through
+}
+function knife(x,y,ang){ // y = the heel of the blade (where the finger holds); blade runs up (away), handle comes toward you (down)
+ const k=T.k,bl=2*T.ry+110*k,hl=120*k;
+ cx.save();cx.translate(x,y);cx.rotate(ang||0);
+ cx.fillStyle='rgba(58,36,24,.18)';cx.beginPath();cx.moveTo(14*k,-bl+20*k);cx.lineTo(26*k,10);cx.lineTo(34*k,hl+6);cx.lineTo(14*k,hl+6);cx.lineTo(8*k,10);cx.closePath();cx.fill();
+ const g=cx.createLinearGradient(-14*k,0,10*k,0);g.addColorStop(0,'#9AA3AB');g.addColorStop(.6,'#E6EBEF');g.addColorStop(1,'#FFFFFF');
+ cx.beginPath();cx.moveTo(0,-bl);cx.quadraticCurveTo(-8*k,-bl+30*k,-9*k,-bl+60*k);cx.lineTo(-14*k,0);cx.lineTo(3*k,0);cx.lineTo(3*k,-bl+30*k);cx.closePath();cx.fillStyle=g;cx.fill();cx.lineWidth=2.5;cx.strokeStyle='#5D6770';cx.stroke();
+ cx.strokeStyle='#FFFFFF';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(k,-bl+34*k);cx.lineTo(k,-4);cx.stroke();
+ cx.fillStyle='#8C949B';cx.strokeStyle='#5D6770';cx.lineWidth=2;cx.beginPath();cx.roundRect(-15*k,0,20*k,14*k,4);cx.fill();cx.stroke();
+ cx.beginPath();cx.moveTo(-15*k,14*k);cx.lineTo(5*k,14*k);cx.lineTo(9*k,hl);cx.quadraticCurveTo(-5*k,hl+10*k,-19*k,hl);cx.closePath();cx.fillStyle='#4A2C1C';cx.fill();cx.strokeStyle='#2A170D';cx.lineWidth=2.5;cx.stroke();
+ cx.fillStyle='#C9A27A';for(const yy of[40,70,100]){cx.beginPath();cx.arc(-5*k,yy*k,3.5*k,0,TAU);cx.fill()}
+ cx.restore()}
+function loupe(){ // magnifier: the cut face and the knife edge, x40
+ const k=T.k,R0=48*k,X=S.OX+20+R0,Y=T.y-170*k+R0+22;
+ const p=S.trail[S.trail.length-1];const fx=faceX();const ky=p?p[1]:T.y-faceHalf();const kx=p?p[0]:kStart();const pmm=T.rx/MM;const Z=Math.round(clamp(R0*.6/Math.max(Math.abs(kx-fx),.01),4,40));const tu=Z>=15?.1:1;
+ cx.save();cx.beginPath();cx.arc(X,Y,R0,0,TAU);cx.fillStyle='#D9A86C';cx.fill();cx.clip();
+ const inT=Math.abs(ky-T.y)<faceHalf();
+ if(inT){cx.fillStyle='#F06A4C';cx.fillRect(X,Y-R0,R0,R0*2);cx.fillStyle='#B52A18';cx.fillRect(X-1,Y-R0,2,R0*2)}
+ else{cx.setLineDash([4,4]);cx.strokeStyle='#8A5A33';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(X,Y-R0);cx.lineTo(X,Y+R0);cx.stroke();cx.setLineDash([])}
+ cx.strokeStyle='rgba(58,36,24,.55)';cx.lineWidth=1;for(let i=-12;i<=12;i++){const xx=X+i*tu*pmm*Z;cx.beginPath();cx.moveTo(xx,Y+R0-(i%5?8:14));cx.lineTo(xx,Y+R0);cx.stroke()}
+ const kxx=X+(kx-fx)*Z;cx.fillStyle='#E9EEF2';cx.strokeStyle='#5D6770';cx.lineWidth=1.5;cx.beginPath();cx.rect(kxx,Y-R0,6,R0*2);cx.fill();cx.stroke();
+ cx.restore();cx.lineWidth=3;cx.strokeStyle='#3A2418';cx.beginPath();cx.arc(X,Y,R0,0,TAU);cx.stroke();
+ txt(Z+'倍',X,Y+R0+11,11,'#7A5A44',800);txt('目もり '+tu+'mm',X,Y+R0+24,10,'#7A5A44',800)}
+function header(){
+ const ox=S.OX;
+ rr(ox+12,14,128,36,18,'rgba(255,255,255,.85)','#3A2418',2.5);txt('◀ Ten games に戻る',ox+76,33,12,'#3A2418',800);
+ S.btns.push({id:'home',x:ox+12,y:14,w:128,h:36,fn:()=>{location.href='https://ten-webworkus.github.io/'}})}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-(S.prev||now))/1000);S.prev=now;S.t+=dt;resize();
+ cx.setTransform(S.dpr,0,0,S.dpr,0,0);cx.fillStyle='#F6EBD9';cx.fillRect(0,0,S.W,S.H);
+ // tiles
+ cx.strokeStyle='rgba(58,36,24,.06)';cx.lineWidth=2;for(let x=(S.OX%48);x<S.W;x+=48){cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,S.H);cx.stroke()}for(let y=0;y<S.H;y+=48){cx.beginPath();cx.moveTo(0,y);cx.lineTo(S.W,y);cx.stroke()}
+ S.btns=[];const ox=S.OX,cxm=ox+195;
+ if(S.scr==='title'){
+  header();
+  txt('うすぎり',cxm,108,44,'#FFFFFF',900,'center','#3A2418',10);txt('トマト',cxm,166,58,'#FF5A3C',900,'center','#3A2418',12);
+  board();drawTomato();
+  txt('上から下へ1回だけスワイプ。どこからでもOK',cxm,S.H<700?218:232,15,'#3A2418',800);
+  txt('指を左へずらして、切り口ギリギリを薄く切ろう！',cxm,S.H<700?242:258,15,'#3A2418',800);
+  const by=T.y+150*T.k+36;btn('start','はじめる',cxm-110,by,220,58,'#FFD23F','#3A2418',()=>{S.scr='play';S.trail=[];S.cut=null;S.anim=0});
+  txt(S.best?'自己ベスト '+S.best.toFixed(2)+'mm':'まだ記録なし',cxm,Math.min(by+86,S.H-16),14,'#7A5A44',800);
+ }else{
+  header();
+  board();drawTomato();
+  if(S.scr==='play'){
+   const live=S.trail.length>3?measure(S.trail):null;
+   if(live&&S.trail[S.trail.length-1][1]>T.y-faceHalf()){const v=(live.t1+live.t2)/2;txt(v>0?'いま '+Math.max(.01,v).toFixed(2)+'mm':'切り口より左！',cxm,112,24,v>0?'#FF5A3C':'#3A2418',900,'center','#FFFFFF',6)}else txt('上から下へ、1回だけ',cxm,112,22,'#3A2418',900);
+   loupe();
+   txt('なぞりながら指を左へ。包丁は指の1/10だけ動く',cxm,142,14,'#7A5A44',800);
+   // hint guide dashes at the edges
+   if(!S.trail.length){const fx=faceX();cx.setLineDash([6,8]);cx.strokeStyle='rgba(58,36,24,.3)';cx.lineWidth=2;cx.beginPath();cx.moveTo(fx,T.y-T.ry-110*T.k);cx.lineTo(fx,T.y-faceHalf()-6);cx.stroke();cx.setLineDash([])}
+   if(S.trail.length>1){cx.strokeStyle='rgba(58,36,24,.5)';cx.lineWidth=2;cx.beginPath();S.trail.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.stroke()}
+   const p=S.trail[S.trail.length-1];if(p){const q=S.trail[0];const dy=p[1]-q[1];knife(p[0],p[1],dy>30?clamp(Math.atan2(-(p[0]-q[0]),dy),-.35,.35):0)}else knife(kStart(),T.y-T.ry-20*T.k+Math.sin(S.t*3)*5,0);
+  }else{ // result
+   S.anim+=dt;const c=S.cut;
+   if(c.hit){
+    const pw=330,px=ox+30,py=180-30;
+    cx.font='900 64px '+FF;const nw=cx.measureText(c.mm.toFixed(2)).width;txt(c.mm.toFixed(2),cxm-16,py-46,64,'#FF5A3C',900,'center','#3A2418',12);txt('mm',cxm-16+nw/2+26,py-34,24,'#3A2418',900);
+    // magnified comparison (x8)
+    const Z=8,bx=cxm-70,byy=py+52,bh=40;
+    const bar=(x,w,col,label)=>{rr(x,byy,Math.max(1.5,w),bh,Math.min(4,w/2),col,'#3A2418',1.5);txt(label,x+Math.max(1.5,w)/2,byy+bh+14,11,'#7A5A44',800)};
+    bar(bx,Math.min(c.mm,12)*Z,'#F26B4F','トマト');bar(bx+110,1.5*Z,'#C9CDD2','1円玉');bar(bx+170,.1*Z,'#FFFFFF','紙1枚');
+    txt('8倍に',bx+212,byy+bh/2-7,10,'#9A7A64',800);txt('拡大',bx+212,byy+bh/2+7,10,'#9A7A64',800);
+    txt(c.rank,cxm,py+6,20,'#3A2418',900);
+    txt(c.cmp,cxm,py+34,14,'#7A5A44',800);
+    showSlice(c,cxm,py+116,T.y+150*T.k+36-12);
+   }else{txt(c.msg,cxm,112,30,'#3A2418',900);txt(c.sub,cxm,150,14,'#7A5A44',800)}
+   const by=T.y+150*T.k+36;
+   btn('again','もう一回',cxm-150,by,140,54,'#FFD23F','#3A2418',()=>{S.scr='play';S.trail=[];S.cut=null;S.anim=0});
+   btn('post','Xでポスト',cxm+10,by,140,54,'#1C1B1E','#FFFFFF',()=>{const u='https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText())+'&url='+encodeURIComponent(SHARE_URL);try{if(!window.open(u,'_blank'))location.href=u}catch(e){location.href=u}});
+   txt(S.best?'自己ベスト '+S.best.toFixed(2)+'mm':'',cxm,Math.min(by+82,S.H-16),14,'#7A5A44',800);
+  }
+ }
+}
+function sliceAlpha(mm){return clamp(.12+.88*Math.log10(Math.max(mm,.01)/.01)/Math.log10(800),.12,1)}
+function showSlice(c,cxm,yTop,yBot){ // the cut slice held up in the middle: the thinner, the more you see through it
+ const t0=clamp((S.anim-.7)/.6,0,1);if(t0<=0)return;const e=1-(1-t0)**3;
+ const Rm=Math.min(105,(yBot-yTop)/2-18),CX=cxm,CY=(yTop+yBot)/2;const f=S.sliceFrom||[CX,CY,Rm];
+ cx.fillStyle='rgba(246,235,217,'+(.75*e).toFixed(3)+')';cx.fillRect(0,yTop-6,S.W,yBot-yTop+12);
+ // what is behind the slice
+ const B=Rm+18;cx.save();cx.globalAlpha=e;cx.beginPath();cx.roundRect(CX-B,CY-B,B*2,B*2,22);cx.clip();
+ for(let i=0;i*18<B*2;i++)for(let j=0;j*18<B*2;j++){cx.fillStyle=(i+j)%2?'#FFFFFF':'#BFE3FA';cx.fillRect(CX-B+i*18,CY-B+j*18,18,18)}
+ cx.restore();
+ cx.save();cx.globalAlpha=e;cx.beginPath();cx.roundRect(CX-B,CY-B,B*2,B*2,22);cx.lineWidth=3;cx.strokeStyle='#3A2418';cx.stroke();cx.restore();
+ // the slice, face-on
+ const x=f[0]+(CX-f[0])*e,y=f[1]+(CY-f[1])*e,r=f[2]+(Rm-f[2])*e;
+ cx.save();cx.globalAlpha=sliceAlpha(c.mm);
+ cx.beginPath();cx.arc(x,y,r,0,TAU);cx.fillStyle='#C9301C';cx.fill();
+ cx.beginPath();cx.arc(x,y,r*.93,0,TAU);cx.fillStyle='#F06A4C';cx.fill();
+ for(let i=0;i<4;i++){const a=i*TAU/4+.4;const qx=x+Math.cos(a)*r*.5,qy=y+Math.sin(a)*r*.5;
+  cx.save();cx.translate(qx,qy);cx.rotate(a);cx.beginPath();cx.ellipse(0,0,r*.26,r*.2,0,0,TAU);cx.fillStyle='#F7A07F';cx.fill();
+  cx.fillStyle='#F7D46A';for(const d of[-.1,0,.1]){cx.beginPath();cx.ellipse(r*.02,d*r,r*.04,r*.03,0,0,TAU);cx.fill()}cx.restore()}
+ cx.beginPath();cx.arc(x,y,r*.16,0,TAU);cx.fillStyle='#F48A6C';cx.fill();
+ cx.beginPath();cx.ellipse(x-r*.35,y-r*.45,r*.22,r*.08,-.6,0,TAU);cx.fillStyle='rgba(255,255,255,.45)';cx.fill();
+ cx.restore()}
+// ---------- cutting ----------
+const GAIN=.1;function kStart(){return faceX()+3*T.rx/MM} // the knife moves sideways 1/10 of the finger: fine control down to 0.01mm
+function fitLine(tr){const n=tr.length;if(n<2)return null;let sy=0,sx=0,syy=0,sxy=0;for(const[x,y]of tr){sy+=y;sx+=x;syy+=y*y;sxy+=x*y}
+ const d=n*syy-sy*sy;if(Math.abs(d)<1e-6)return{a:0,b:sx/n};let a=(n*sxy-sx*sy)/d;a=clamp(a,-.6,.6);return{a,b:(sx-a*sy)/n}}
+function knifeAt(tr,yy){ // knife x where it passed height yy (straight-line extension at the ends)
+ for(let i=1;i<tr.length;i++){const p=tr[i-1],q=tr[i];if((p[1]-yy)*(q[1]-yy)<=0&&p[1]!==q[1])return p[0]+(q[0]-p[0])*(yy-p[1])/(q[1]-p[1])}
+ const L=fitLine(yy<tr[0][1]?tr.slice(0,4):tr.slice(-4));return L?L.a*yy+L.b:tr[tr.length-1][0]}
+function measure(tr){const fx=faceX(),fh=faceHalf(),top=T.y-fh,bot=T.y+fh;if(tr.length<2)return null;
+ const x1=knifeAt(tr,top),x2=knifeAt(tr,bot),pmm=T.rx/MM;return{x1,x2,top,bot,t1:(x1-fx)/pmm,t2:(x2-fx)/pmm}}
+function finishCut(){
+ const tr=S.trail;S.swiping=null;S.scr='result';S.anim=0;
+ const ys=tr.map(p=>p[1]),minY=Math.min(...ys),maxY=Math.max(...ys);const fh=faceHalf();
+ if(tr.length<2||maxY-minY<50||maxY<T.y-fh||minY>T.y+fh){S.cut={hit:false,msg:'もっと長くスワイプ',sub:'トマトの上を、上から下へなぞろう'};return}
+ const m=measure(tr);const{t1,t2}=m;
+ if(t1<=0&&t2<=0){S.cut={hit:false,msg:'空振り！',sub:'包丁が切り口より左を通った'};return}
+ if(t1<=0||t2<=0){S.cut={hit:false,msg:'ななめで切れなかった',sub:'包丁が切り口とぶつかって、一切れにならない'};return}
+ let mm=Math.round((t1+t2)/2*100)/100;if(mm<.01)mm=.01;
+ const rank=mm<=.05?'伝説の包丁':mm<=.2?'神の包丁さばき':mm<=.5?'料亭の板前':mm<=1?'うすぎり名人':mm<=3?'ふつうのスライス':mm<=10?'ちょっと厚切り':'それは厚すぎ';
+ const cmp=mm<=.02?'食品ラップ（0.01mm）くらい！':mm<.1?'紙1枚（0.1mm）より薄い！':mm<1.5?'1円玉（1.5mm）より薄い！':mm<5?'食パンの耳くらい':'まだまだ厚い';
+ S.cut={hit:true,mm,rank,cmp,x1:m.x1,x2:m.x2,y1:m.top,y2:m.bot};
+ if(!S.best||mm<S.best){S.best=mm;try{localStorage.setItem('usugiri-tomato',String(mm))}catch(e){}}
+}
+function lp(e){return[e.clientX,e.clientY]}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();const[x,y]=lp(e);
+ for(const b of S.btns)if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){S.down=b.id;S.downB=b;return}
+ if(S.scr==='play'&&!S.swiping&&!S.trail.length){try{cv.setPointerCapture(e.pointerId)}catch(_){}S.swiping=e.pointerId;S.fx0=x;S.trail=[[kStart(),y]]}});
+cv.addEventListener('pointermove',e=>{if(S.swiping!==e.pointerId)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const ev of(evs.length?evs:[e])){const[x,y]=lp(ev);const kx=kStart()+(x-S.fx0)*GAIN;const l=S.trail[S.trail.length-1];if(y>=l[1]-1)S.trail.push([kx,y]);if(y>T.y+T.r+30){finishCut();return}}});
+for(const t of['touchstart','touchmove'])document.addEventListener(t,e=>{if(e.target===cv)e.preventDefault()},{passive:false});
+function up(e){const[x,y]=lp(e);if(S.down){const b=S.downB;S.down=null;if(x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8)b.fn();return}
+ if(S.swiping===e.pointerId){S.swiping=null;finishCut()}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+function shareText(){const c=S.cut;return c&&c.hit?'うすぎりトマトで'+c.mm.toFixed(2)+'mmに切れた！【'+c.rank+'】\n#うすぎりトマト #ブラウザゲーム':'うすぎりトマトで空振りした…\n#うすぎりトマト #ブラウザゲーム'}
+window.TOMATO={S,T,finishCut,shareText,kStart};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
